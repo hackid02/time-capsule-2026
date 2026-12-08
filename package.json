@@ -1,0 +1,21 @@
+{
+  "name": "time-capsule-2026",
+  "version": "1.0.0",
+  "description": "Seal your 2026. Open it on 7 December 2027.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "netlify dev --offline --no-open --port 8889",
+    "vendor": "node scripts/vendor.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "@netlify/blobs": "^11.1.12",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "netlify-cli": "27.23.0",
+    "puppeteer-core": "^24.43.1",
+    "three": "0.160.0"
+  }
+}

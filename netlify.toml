@@ -1,0 +1,25 @@
+[build]
+  publish = "public"
+  command = ""
+
+[build.environment]
+  NODE_VERSION = "24"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+[dev]
+  publish = "public"
+  port = 8889
+
+# Capsule pages are rendered by the app (the .json agent copy is a function, which wins over this rule)
+[[redirects]]
+  from = "/c/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/vendor/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

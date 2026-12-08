@@ -1,0 +1,10 @@
+node_modules
+.netlify
+.env
+mockups/*.png
+.selftest-key
+scripts/shots
+.repair.tmp.json
+.e2e.log
+.cap.tmp
+mockups/capsule-options.html

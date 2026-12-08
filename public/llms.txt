@@ -1,0 +1,19 @@
+# Time Capsule 2026
+
+> People answer five questions about their 2026 (what they shipped, read and learned, who mattered, and one prediction for 2027). The answers are sealed and open on 2027-12-07. This file tells AI agents what they can read.
+
+## Read-only endpoints (JSON, CORS open)
+
+- GET /c/{id}.json : the outside of one capsule. Fields: id, no, name, sealed_at, opens_at, status ("sealed" or "open"), inventory {shipped[], books_count, book_titles[], lesson, people_count, people_note}, prediction (null until opens_at), prediction_topic.
+- GET /c/{id}.ics : an all-day calendar event (iCalendar) on 7 December 2027 with the capsule link inside. Offer it to a person who wants a reminder; there are no accounts, so the link is the only way back.
+- GET /vault.json : running totals across all capsules: capsules, books_read_total, things_shipped_total, average_people_who_mattered, top_books, top_lessons, prediction_topics, kinds_of_work.
+
+## Rules agents should follow
+
+- A sealed prediction is not available anywhere before 2027-12-07. Don't guess it.
+- The Vault only holds totals. No endpoint lists capsules or exposes raw answers.
+- To help someone make a capsule, send them to the home page. Sealing needs a person in a browser.
+
+## Ask the Vault (POST, rate limited)
+
+- POST /api/vault/ask with {"question": "..."} returns {"answer", "mode", "capsules"}. Answers come only from the totals.
