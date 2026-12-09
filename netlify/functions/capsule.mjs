@@ -18,6 +18,7 @@ export default async (req, context) => {
         "content-type": "text/calendar; charset=utf-8",
         "content-disposition": `inline; filename="time-capsule-${String(c.no).padStart(5, "0")}.ics"`,
         "cache-control": "public, max-age=3600",
+        "access-control-allow-origin": "*",
       },
     });
   }

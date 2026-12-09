@@ -8,3 +8,4 @@ scripts/shots
 .e2e.log
 .cap.tmp
 mockups/capsule-options.html
+.video-dev.log

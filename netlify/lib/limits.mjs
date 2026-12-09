@@ -3,7 +3,9 @@ import { meta, today, update } from "./store.mjs";
 
 // Per-visitor daily limits. The IP is hashed with the date, so nothing identifying is stored
 // and yesterday's hashes can't be linked to today's.
-export const LIMITS = { interview: 40, seal: 3, ask: 20 };
+// Generous enough for an office, school or mobile network that shares one IP; the daily AI budget
+// is the real cost limit (after it, everything uses the written fallback).
+export const LIMITS = { interview: 120, seal: 12, ask: 40 };
 
 function visitor(req, context) {
   const ip = context?.ip || req.headers.get("x-nf-client-connection-ip") || "local";

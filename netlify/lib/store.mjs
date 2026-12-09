@@ -51,5 +51,6 @@ export function clean(s, max) {
     .replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "")
     .replace(/\s+/g, " ")
     .trim()
-    .slice(0, max);
+    .slice(0, max)
+    .replace(/[\uD800-\uDBFF]$/, ""); // don't leave half an emoji at the cut
 }

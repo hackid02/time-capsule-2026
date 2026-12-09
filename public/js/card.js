@@ -50,8 +50,10 @@ export async function makeCard({ snapshot, capsule, url }) {
   x.fillStyle = "rgba(238,241,244,0.5)";
   x.font = '500 18px "Geist Mono", monospace';
   x.fillText(`CAPSULE NO. ${String(capsule.no).padStart(5, "0")}`, px + 32, 118);
+  const open = capsule.status === "open";
   x.fillStyle = "#ffd2a3";
-  x.fillText("SEALED", px + 440 - 32 - x.measureText("SEALED").width, 118);
+  const st = open ? "OPEN" : "SEALED";
+  x.fillText(st, px + 440 - 32 - x.measureText(st).width, 118);
 
   x.fillStyle = "#eef1f4";
   x.font = '700 50px "Bricolage Grotesque", sans-serif';
@@ -59,21 +61,22 @@ export async function makeCard({ snapshot, capsule, url }) {
   x.fillText(who, px + 32, 184);
   x.font = '700 50px "Bricolage Grotesque", sans-serif';
   x.fillStyle = "rgba(238,241,244,0.62)";
-  x.fillText("is sealed.", px + 32, 238);
+  x.fillText(open ? "is open." : "is sealed.", px + 32, 238);
 
   const inv = capsule.inventory;
   const rows = [
     ["SHIPPED", inv.shipped?.[0] || "—"],
-    ["READ", inv.book_titles?.[0] || (inv.books_count ? `${inv.books_count} books` : "—")],
+    ["READ", inv.book_titles?.[0] || (inv.books_count ? `${inv.books_count} book${inv.books_count === 1 ? "" : "s"}` : "—")],
     ["LEARNED", inv.lesson || "—"],
-    ["MATTERED", inv.people_note || (inv.people_count ? `${inv.people_count} people` : "—")],
-    ["2027", "prediction sealed"],
+    ["MATTERED", inv.people_note || (inv.people_count ? `${inv.people_count} ${inv.people_count === 1 ? "person" : "people"}` : "—")],
+    ["2027", open ? capsule.prediction || "—" : "prediction sealed"],
   ];
   let y = 300;
   for (const [k, v] of rows) {
     x.fillStyle = "rgba(238,241,244,0.45)"; x.font = '500 16px "Geist Mono", monospace'; x.fillText(k, px + 32, y);
     x.fillStyle = k === "2027" ? "#ffd2a3" : "#eef1f4"; x.font = '500 21px "Geist", sans-serif';
-    let t = v; while (x.measureText(t).width > 250 && t.length > 4) t = t.slice(0, -2) + "…";
+    // Shorten by whole characters (Array.from), so an emoji is never cut in half.
+    let t = v; const ch = Array.from(v); while (x.measureText(t).width > 250 && ch.length > 3) { ch.pop(); t = ch.join("").trimEnd() + "…"; }
     x.fillText(t, px + 440 - 32 - x.measureText(t).width, y);
     x.strokeStyle = "rgba(255,255,255,0.08)"; x.beginPath(); x.moveTo(px + 32, y + 16); x.lineTo(px + 408, y + 16); x.stroke();
     y += 40;

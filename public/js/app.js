@@ -4,7 +4,9 @@ import { makeCard } from "./card.js";
 const $ = (id) => document.getElementById(id);
 const LABELS = ["SHIPPED", "READ", "LEARNED", "MATTERED", "2027"];
 const KEYS = ["shipped", "read", "learned", "people", "prediction"];
-const OPENS = Date.UTC(2027, 11, 7);
+const OPENS = new Date(2027, 11, 7).getTime();        // midnight on 7 December, in your own time zone
+const SEALING_CLOSES = Date.UTC(2027, 0, 1, 12);       // 31 December 2026 has ended everywhere
+const sealingClosed = () => Date.now() >= SEALING_CLOSES;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const store = {
@@ -21,7 +23,9 @@ const state = {
   capsule: null,
   busy: false,
   previewing: false,
+  key: null, // one per interview, so a retried or repeated seal returns the same capsule
 };
+const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join("");
 
 // ---------------------------------------------------------------- 3D scene (optional)
 let scene = null;
@@ -44,7 +48,9 @@ function toast(msg) {
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 3200);
 }
 async function api(path, opts = {}) {
-  const res = await fetch(path, { headers: { "content-type": "application/json" }, ...opts });
+  let res;
+  try { res = await fetch(path, { headers: { "content-type": "application/json" }, ...opts }); }
+  catch { throw new Error("No connection. Check your signal and try again. Nothing was lost."); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "Something went wrong. Try again in a moment.");
   return data;
@@ -78,7 +84,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
   const setMenu = (o) => { menu.hidden = !o; mb.setAttribute("aria-expanded", String(o)); mb.setAttribute("aria-label", o ? "Close menu" : "Open menu"); onScroll(); };
   mb.addEventListener("click", () => setMenu(menu.hidden));
   menu.addEventListener("click", (e) => { if (e.target.closest("a")) setMenu(false); });
-  addEventListener("keydown", (e) => { if (e.key === "Escape") setMenu(false); });
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && !menu.hidden) { setMenu(false); mb.focus(); } });
 })();
 
 // ---------------------------------------------------------------- countdown
@@ -130,6 +136,7 @@ let typeT;
 function typeQuestion(q) {
   const el = $("ivQ");
   clearInterval(typeT);
+  $("ivLive").textContent = q; // screen readers hear the whole question once, not the typing
   if (reduce) { el.textContent = q; return; }
   let i = 0; el.innerHTML = '<span></span><i class="caret" aria-hidden="true"></i>';
   const span = el.firstChild;
@@ -140,7 +147,8 @@ function typeQuestion(q) {
 }
 function saveDraft() {
   if (state.mode === "sealed" || state.mode === "view") return;
-  store.set("tc-draft", { answers: state.answers, questions: state.questions, tags: state.tags });
+  state.key ||= newKey();
+  store.set("tc-draft", { answers: state.answers, questions: state.questions, tags: state.tags, key: state.key });
 }
 function addTagFor(i, tag) {
   const value = i === 4 ? "sealed ▮▮▮" : tag;
@@ -148,11 +156,18 @@ function addTagFor(i, tag) {
   scene?.addTag(LABELS[i], value);
   setRow(i, i === 4 ? state.answers[4].a || "" : tag, { fresh: true, secret: i === 4 });
 }
-function finishInterview() {
+function finishInterview({ focus = false } = {}) {
   show("donePane");
+  const empty = state.answers.every((x) => !x.a);
+  $("doneTitle").textContent = empty ? "Nothing to seal yet." : "All five are in.";
+  $("doneText").textContent = empty
+    ? "You skipped every question, so the capsule is empty. Start over and answer at least one."
+    : "Add a name for the label if you like, then seal it. Once it's sealed, nobody can change it, not even you.";
+  $("nameField").hidden = empty;
   const b = $("sealBtn");
-  b.disabled = false; b.classList.add("ready");
-  $("sealHint").textContent = "Ready when you are.";
+  b.disabled = empty; b.classList.toggle("ready", !empty);
+  $("sealHint").textContent = empty ? "Answer at least one question to seal it." : "Ready when you are.";
+  if (focus) (empty ? $("redoBtn") : $("nameIn")).focus({ preventScroll: true });
 }
 
 async function submitAnswer(text) {
@@ -168,9 +183,9 @@ async function submitAnswer(text) {
     const res = await api("/api/interview", { method: "POST", body: JSON.stringify({ answers: state.answers }) });
     addTagFor(i, res.tag);
     tick(); buzz(8);
-    if (res.mode === "written") $("modeNote").hidden = false;
+    if (res.mode === "written") showModeNote(res.reason);
     if (res.next) { state.questions.push(res.next); typeQuestion(res.next); }
-    else finishInterview();
+    else finishInterview({ focus: true });
     saveDraft();
   } catch (e) {
     state.answers.pop();
@@ -183,7 +198,22 @@ async function submitAnswer(text) {
   }
 }
 
-$("ivForm").addEventListener("submit", (e) => { e.preventDefault(); submitAnswer($("ivA").value); });
+function showModeNote(reason) {
+  const n = $("modeNote");
+  if (reason !== "budget") n.textContent = "The AI interviewer is resting right now, so you're getting the written questions. Everything else works the same.";
+  n.hidden = false;
+}
+$("ivForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  // An empty box doesn't count as an answer. Skipping is its own button.
+  if (!$("ivA").value.trim()) {
+    const f = $("ivForm"); f.classList.remove("nudge"); void f.offsetWidth; f.classList.add("nudge");
+    toast("Type an answer, or press Skip to leave this one blank.");
+    $("ivA").focus({ preventScroll: true });
+    return;
+  }
+  submitAnswer($("ivA").value);
+});
 $("ivSkip").addEventListener("click", () => submitAnswer(""));
 $("ivA").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("ivForm").requestSubmit(); }
@@ -194,12 +224,22 @@ $("redoBtn").addEventListener("click", () => { store.del("tc-draft"); location.h
 function restoreDraft() {
   const d = store.get("tc-draft", null);
   if (!d?.answers?.length) return;
-  state.answers = d.answers.slice(0, 5); state.questions = d.questions || state.questions; state.tags = d.tags || [];
+  state.answers = d.answers.slice(0, 5); state.questions = d.questions || state.questions; state.tags = d.tags || []; state.key = d.key || null;
   setMode("interview");
   state.answers.forEach((x, i) => setRow(i, i === 4 ? x.a : state.tags[i]?.value, { secret: i === 4 }));
   renderHistory(); renderProgress();
   if (state.answers.length >= 5) finishInterview();
-  else $("ivQ").textContent = state.questions[state.answers.length] || state.questions.at(-1);
+  else { $("ivQ").textContent = state.questions[state.answers.length] || state.questions.at(-1); $("ivLive").textContent = $("ivQ").textContent; }
+}
+
+// After 31 December 2026 nobody can seal; the interview card says so instead of failing at the end.
+function showClosed() {
+  if (state.mode === "sealed" || state.mode === "view") return;
+  $("ivForm").hidden = true; $("ivHistory").hidden = true; $("modeNote").hidden = true;
+  $("ivStep").textContent = "Closed";
+  $("ivQ").textContent = "Sealing closed on 31 December 2026. Every capsule opens on 7 December 2027. You can still ask the Vault what everyone sealed.";
+  $("sealHint").textContent = "Sealing has closed.";
+  show("ivPane");
 }
 
 // ---------------------------------------------------------------- sealing
@@ -208,15 +248,25 @@ $("sealBtn").addEventListener("click", async () => {
   const b = $("sealBtn");
   state.busy = true; b.classList.add("busy"); b.classList.remove("ready"); b.textContent = "Sealing";
   try {
-    const c = await api("/api/seal", { method: "POST", body: JSON.stringify({ answers: state.answers, name: $("nameIn").value }) });
+    state.key ||= newKey(); saveDraft();
+    const c = await api("/api/seal", { method: "POST", body: JSON.stringify({ answers: state.answers, name: $("nameIn").value, key: state.key }) });
     state.capsule = c;
     store.del("tc-draft");
+    // The page now shows exactly what the server sealed: its tags (some may be kept private), and
+    // nothing of the typed answers, so the prediction really is hidden "even from you".
+    state.answers = []; state.key = null;
+    $("ivHistory").innerHTML = ""; $("ivA").value = "";
+    const tags = [...c.tags.map((t) => ({ ...t })), { label: "2027", value: "sealed ▮▮▮" }];
+    const same = tags.length === state.tags.length && tags.every((t, i) => t.label === state.tags[i]?.label && t.value === state.tags[i]?.value);
+    state.tags = tags;
     const mine = store.get("tc-mine", []); mine.unshift(c.id); store.set("tc-mine", [...new Set(mine)].slice(0, 10));
     await sceneReady;
+    if (scene && !same) { scene.clearTags(); tags.forEach((t) => scene.addTag(t.label, t.value, { instant: true })); }
     scene?.setSealed(true, { ceremony: true });
     sealSound(); buzz([18, 70, 40]);
     history.pushState({ id: c.id }, "", `/c/${c.id}`);
     enterSealed(c, { fresh: true });
+    $("sealedTitle").focus({ preventScroll: true });
     loadStats();
   } catch (e) {
     toast(e.message);
@@ -246,10 +296,19 @@ function enterSealed(c, opts) {
     action: "TEMPLATE", text: `Open my Time Capsule 2026 (${capNo(c.no)})`,
     dates: "20271207/20271208", details: `Your 2026 capsule opens today, with your prediction. Open it here: ${capUrl(c.id)}`,
   });
+  const open = c.status === "open";
   $("heroKicker").textContent = `Capsule ${capNo(c.no)}`;
-  $("heroTitle").textContent = "Sealed until 7 December 2027.";
-  $("previewBtn").hidden = c.status === "open";
-  $("heroLede").textContent = "Share the outside with anyone. Your prediction stays hidden until the capsule opens, even from you.";
+  $("heroTitle").textContent = open ? "Your 2026 is open." : "Sealed until 7 December 2027.";
+  $("previewBtn").hidden = open;
+  $("heroLede").textContent = open
+    ? "The glass has cleared. Your prediction is on the right. Were you right?"
+    : "Share the outside with anyone. Your prediction stays hidden until the capsule opens, even from you.";
+  $("sealedTitle").textContent = open ? "Your 2026 is open." : "Your 2026 is sealed.";
+  $("sealedText").textContent = open
+    ? "It was sealed in December 2026 and opened on 7 December 2027. Share it, or save the image."
+    : "There's no account, so this link is your key. Put it in your calendar now and next December will remind you.";
+  $("calBtn").hidden = open; $("gcalLine").hidden = open;
+  document.title = `${c.name ? c.name + "'s" : "My"} 2026 · Time Capsule`;
   lockCards(c, opts);
   showMine(c.id);
 }
@@ -269,6 +328,8 @@ function enterView(c) {
   $("heroTitle").textContent = c.name ? `${c.name}'s 2026.` : "Someone's 2026.";
   $("heroLede").textContent = open ? "Opened on 7 December 2027." : "Sealed in glass until 7 December 2027. You can seal your own in about three minutes.";
   $("viewPreviewBtn").hidden = open;
+  const badge = $("viewStatus"); badge.textContent = open ? "OPEN" : "SEALED"; badge.classList.toggle("sealed", !open);
+  document.title = `${c.name ? c.name + "'s" : "A"} 2026 · Time Capsule`;
   lockCards(c);
 }
 
@@ -353,13 +414,15 @@ async function loadStats() {
     $("budgetMeter").setAttribute("aria-valuenow", s.budget.day_pct);
     $("budgetPct").textContent = `${s.budget.day_pct}% used`;
     $("aiMode").textContent = s.ai === "live" ? "AI interviewer is live" : "Written questions today";
-    if (s.ai !== "live" && state.mode !== "sealed") $("modeNote").hidden = false;
+    if (s.sealing_open === false || sealingClosed()) showClosed();
+    else if (s.ai !== "live" && state.mode !== "sealed" && state.mode !== "view") showModeNote(s.ai_reason);
     renderBars(s.vault);
-    if (!state.answers.length && s.first_question) $("ivQ").textContent = state.questions[0] = s.first_question;
+    if (!state.answers.length && s.first_question && !sealingClosed() && s.sealing_open !== false) $("ivQ").textContent = state.questions[0] = s.first_question;
   } catch { $("aiMode").textContent = "Status unavailable"; }
 }
 async function askVault(q) {
-  q = q.trim(); if (q.length < 3) return;
+  q = q.trim();
+  if (q.length < 3) { $("answer").textContent = "Ask a whole question, like “What did people read most?”"; $("source").textContent = ""; return; }
   const a = $("answer"); a.classList.add("swap", "loading");
   $("vaultAsk").classList.add("busy");
   try {
@@ -397,17 +460,22 @@ document.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", ()
 })();
 
 // ---------------------------------------------------------------- routing
+function home() {
+  const mine = store.get("tc-mine", []);
+  if (mine[0]) showMine(mine[0]);
+  restoreDraft();
+  if (sealingClosed()) showClosed();
+  if (location.hash === "#start" && state.answers.length < 5) setTimeout(() => $("ivA").focus({ preventScroll: true }), 300);
+}
 async function route() {
-  const m = location.pathname.match(/^\/c\/([a-z0-9]{6,16})\/?$/);
+  const onCapsulePath = /^\/c\//.test(location.pathname);
+  const m = location.pathname.match(/^\/c\/([a-z0-9]{6,16})\/?$/i);
   if (!m) {
-    const mine = store.get("tc-mine", []);
-    if (mine[0]) showMine(mine[0]);
-    restoreDraft();
-    if (location.hash === "#start" && state.answers.length < 5) setTimeout(() => $("ivA").focus({ preventScroll: true }), 300);
-    return;
+    if (onCapsulePath) { toast("That isn't a capsule link. Check it and try again."); history.replaceState(null, "", "/"); }
+    return home();
   }
   try {
-    const c = await api(`/api/capsule/${m[1]}`);
+    const c = await api(`/api/capsule/${m[1].toLowerCase()}`);
     state.capsule = c;
     state.tags = c.tags.map((t) => ({ ...t }));
     if (c.status !== "open") state.tags.push({ label: "2027", value: "sealed ▮▮▮" });
@@ -420,6 +488,7 @@ async function route() {
   } catch (e) {
     toast(e.message);
     history.replaceState(null, "", "/");
+    home();
   }
 }
 addEventListener("popstate", () => location.reload());

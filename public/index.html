@@ -6,7 +6,7 @@
 <title>Time Capsule 2026</title>
 <meta name="description" content="Answer five questions about your year. Your answers are sealed in glass and handed back to you on 7 December 2027.">
 <meta property="og:title" content="Time Capsule 2026">
-<meta property="og:description" content="Seal your 2026. It opens on 7 December 2027, with your prediction marked right or wrong.">
+<meta property="og:description" content="Seal your 2026. It opens on 7 December 2027, prediction and all.">
 <meta property="og:image" content="https://time-capsule-2026.netlify.app/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -81,7 +81,8 @@
           <div class="label"><span>Interview</span><span id="ivStep">1 / 5</span></div>
           <div class="progress" id="ivProgress" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i></div>
           <div class="history" id="ivHistory" hidden></div>
-          <p class="q" id="ivQ" aria-live="polite">What did you make, finish or ship in 2026? Big or small, it all counts.</p>
+          <p class="q" id="ivQ">What did you make, finish or ship in 2026? Big or small, it all counts.</p>
+          <p class="sr-only" id="ivLive" aria-live="polite"></p>
           <form class="iv-form" id="ivForm" autocomplete="off">
             <label class="sr-only" for="ivA">Your answer</label>
             <textarea id="ivA" name="answer" rows="3" maxlength="500" placeholder="Type your answer…"></textarea>
@@ -98,17 +99,19 @@
         <!-- all five answered -->
         <div class="done" id="donePane" hidden>
           <div class="label"><span>Interview</span><span>5 / 5</span></div>
-          <h3>All five are in.</h3>
-          <p>Add a name for the label if you like, then seal it. Once it's sealed, nobody can change it, not even you.</p>
-          <label class="field-label" for="nameIn">Name on the label (optional)</label>
-          <input class="input" id="nameIn" maxlength="24" placeholder="e.g. Ada" autocomplete="given-name">
+          <h3 id="doneTitle">All five are in.</h3>
+          <p id="doneText">Add a name for the label if you like, then seal it. Once it's sealed, nobody can change it, not even you.</p>
+          <div id="nameField">
+            <label class="field-label" for="nameIn">Name on the label (optional)</label>
+            <input class="input" id="nameIn" maxlength="24" placeholder="e.g. Ada" autocomplete="given-name">
+          </div>
           <button class="link" type="button" id="redoBtn" style="margin-top:8px">Start over</button>
         </div>
         <!-- sealed: share -->
         <div class="sealed-card" id="sealedPane" hidden>
           <div class="label"><span>Sealed</span><span id="sealedNo">No. 00000</span></div>
-          <h3>Your 2026 is sealed.</h3>
-          <p>There's no account, so this link is your key. Put it in your calendar now and next December will remind you.</p>
+          <h3 id="sealedTitle" tabindex="-1">Your 2026 is sealed.</h3>
+          <p id="sealedText">There's no account, so this link is your key. Put it in your calendar now and next December will remind you.</p>
           <div class="linkbox"><span id="capLink">…</span><button class="link" type="button" id="copyBtn">Copy</button></div>
           <div class="share">
             <a class="btn" id="calBtn" href="#">Add to calendar</a>
@@ -116,11 +119,11 @@
             <button class="btn ghost" type="button" id="cardBtn">Save image</button>
             <button class="btn ghost wide" type="button" id="previewBtn">Preview opening day</button>
           </div>
-          <p class="cal-alt">On Android? <a id="gcalLink" href="#" target="_blank" rel="noopener">Add to Google Calendar</a> · The saved image has a QR code that opens your capsule.</p>
+          <p class="cal-alt" id="gcalLine">On Android? <a id="gcalLink" href="#" target="_blank" rel="noopener">Add to Google Calendar</a> · The saved image has a QR code that opens your capsule.</p>
         </div>
         <!-- someone else's capsule -->
         <div class="view-card" id="viewPane" hidden>
-          <div class="label"><span id="viewLabel">Capsule</span><span class="status sealed">SEALED</span></div>
+          <div class="label"><span id="viewLabel">Capsule</span><span class="status sealed" id="viewStatus">SEALED</span></div>
           <h3 id="viewTitle">This capsule is sealed.</h3>
           <p id="viewText">It opens on 7 December 2027. The outside shows what's inside. The prediction stays hidden until then.</p>
           <a class="btn block" href="/#start" id="ownBtn">Seal your own 2026</a>
@@ -163,8 +166,8 @@
 
   <section class="block" id="how" aria-labelledby="how-h">
     <div class="sec-head">
-      <h2 id="how-h">Three minutes now. 365 days sealed.</h2>
-      <p>Every capsule keeps the same calendar: it's sealed the day you answer and opens for everyone on 7 December 2027.</p>
+      <h2 id="how-h">Three minutes now. Sealed for a year.</h2>
+      <p>Sealing opened on 7 December 2026. Every capsule opens together exactly one year later, on 7 December 2027, so everyone finds out at once. Sealing closes on 31 December.</p>
     </div>
     <div class="timeline glass">
       <div class="tl-track" aria-hidden="true">
@@ -178,7 +181,7 @@
       </div>
       <ol class="tl-stops">
         <li><span class="d">Day 1 · about 3 minutes</span><h3>Talk, then seal</h3><p>Five questions about what you shipped, read and learned, who mattered, and one guess about 2027. The interviewer follows up on what you say, then the glass frosts over.</p></li>
-        <li><span class="d">Days 2–364</span><h3>It stays shut</h3><p>Nobody can open or edit it, including you. Its outside counts toward the Vault, so the record of 2026 keeps growing.</p></li>
+        <li><span class="d">Until 7 Dec 2027</span><h3>It stays shut</h3><p>Nobody can open or edit it, including you. Its outside counts toward the Vault, so the record of 2026 keeps growing.</p></li>
         <li><span class="d">7 Dec 2027</span><h3>It opens</h3><p>Come back to your link. The glass clears and your prediction is shown, so you can see whether you were right.</p></li>
       </ol>
     </div>

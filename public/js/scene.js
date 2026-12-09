@@ -68,7 +68,7 @@ export function createScene(host) {
     let size = 54; const maxW = 400;
     do { x.font = `600 ${size}px "Bricolage Grotesque", sans-serif`; size -= 2; } while (x.measureText(value).width > maxW && size > 26);
     let v = value;
-    while (x.measureText(v).width > maxW && v.length > 4) v = v.slice(0, -2) + "…";
+    { const ch = Array.from(v); while (x.measureText(v).width > maxW && ch.length > 3) { ch.pop(); v = ch.join("").trimEnd() + "…"; } } // whole characters, never half an emoji
     x.fillText(v, 84, 146);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
   }
@@ -133,7 +133,7 @@ export function createScene(host) {
   const end = () => (dragging = false);
   host.addEventListener("pointerup", end); host.addEventListener("pointercancel", end);
   host.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowLeft") vel -= 0.06; if (e.key === "ArrowRight") vel += 0.06;
+    if (e.key === "ArrowLeft") { vel -= 0.06; e.preventDefault(); } if (e.key === "ArrowRight") { vel += 0.06; e.preventDefault(); }
   });
 
   // ---- state ----

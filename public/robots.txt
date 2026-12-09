@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+# Notes for AI agents: https://time-capsule-2026.netlify.app/llms.txt

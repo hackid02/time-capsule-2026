@@ -331,3 +331,13 @@ body[data-mode="sealed"] .hero .meta,body[data-mode="view"] .hero .meta,body[dat
   .tl-stops{grid-template-columns:minmax(0,1fr)}
   .tl-stops li:nth-child(n){text-align:left;justify-items:start}
 }
+
+/* Bigger tap targets for the small text links on touch screens (stress test: 17px tall) */
+@media (pointer:coarse){
+  .foot ul{gap:0}
+  .foot ul a,.foot-bottom a,.ax-line a{display:inline-block;padding:10px 0;min-height:24px}
+}
+/* An empty answer nudges the box instead of silently skipping the question */
+.iv-form.nudge textarea{animation:nudge .32s cubic-bezier(.36,.07,.19,.97)}
+@keyframes nudge{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+@media (prefers-reduced-motion:reduce){.iv-form.nudge textarea{animation:none;outline:2px solid var(--accent, #ffb267)}}

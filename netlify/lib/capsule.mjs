@@ -4,6 +4,19 @@ import { structured, AIUnavailable } from "./ai.mjs";
 import { clean } from "./store.mjs";
 
 export const OPENS_AT = "2027-12-07T00:00:00.000Z";
+// Opening day is 7 December wherever you are. 7 December starts first at UTC+14, so capsules open
+// from then (6 Dec 10:00 UTC). Nobody waits past their own 7 December, and the 9am calendar
+// reminder always arrives after the capsule has opened.
+export const OPENS_EARLIEST = Date.parse("2027-12-06T10:00:00.000Z");
+// "Sealing closes 31 Dec 2026": open until 31 December has ended everywhere (UTC-12).
+export const SEALING_CLOSES = Date.parse("2027-01-01T12:00:00.000Z");
+export const sealingOpen = (now = Date.now()) => now < SEALING_CLOSES;
+
+// Written-mode safety net (the AI path has its own public_ok check). Anything that looks like
+// contact details or a slur is kept off public pages and out of the Vault.
+const CONTACT = /(\+?\d[\d\s().-]{7,}\d)|([^\s@]+@[^\s@]+\.[a-z]{2,})|((https?:\/\/|www\.)\S+)/i;
+const SLURS = /\b(n[i1]gg(a|er)s?|f[a4]gg?(ot)?s?|retards?|tr[a4]nn(y|ies)|k[i1]kes?|sp[i1]cs?|ch[i1]nks?|wh[o0]res?|c[u*]nts?|kill (yo)?urself|kys)\b/i;
+export const unsafe = (s) => CONTACT.test(s || "") || SLURS.test(s || "");
 
 export const TOPICS = [
   { key: "shipped", label: "SHIPPED", q: "What did you make, finish or ship in 2026? Big or small, it all counts." },
@@ -35,26 +48,30 @@ function cleanTag(s) {
   return clean(s, 40).replace(/^["'“”]+|["'“”.]+$/g, "").toLowerCase() || "kept private";
 }
 
-const STOP = new Set(["and", "or", "but", "a", "an", "the", "of", "with", "to", "for", "in", "on", "my", "i", "it", "was", "is"]);
+const STOP = new Set(["and", "or", "but", "a", "an", "the", "of", "with", "to", "for", "in", "on", "my", "i", "it", "was", "is", "are", "be", "at", "from", "about", "that", "this", "so", "very"]);
+// "I finally launched my pottery shop" -> "my pottery shop": drop the "I did" opener so the tag is the thing.
+const OPENER = /^(i|we)('ve| have| had)?\s+((finally|just|actually|really|mostly|also|properly)\s+)*(made|built|wrote|shipped|launched|finished|started|created|released|published|read|learned|learnt|got|did|found|realised|realized|discovered|think|thought)\s+(that\s+)?/i;
 
 // First clause of an answer, at most `n` words, without dangling little words at the end.
 export function phrase(answer, n = 4) {
   const first = clean(answer, 300).replace(/[“”"]/g, "").split(/[.!?;,\n]| and | but | because /i)[0] || "";
-  const words = first.split(" ").filter(Boolean).slice(0, n);
+  const words = first.replace(OPENER, "").split(" ").filter(Boolean).slice(0, n);
   while (words.length > 1 && STOP.has(words[words.length - 1].toLowerCase())) words.pop();
   return words.join(" ").toLowerCase();
 }
 
 export function fallbackTag(answer) {
-  return phrase(answer, 4) || "left blank";
+  if (unsafe(answer)) return "kept private";
+  return phrase(answer, 6) || "left blank";
 }
 
 /** answers: [{a}] in topic order. Returns { tag, next, mode } */
-export async function interviewStep(answers) {
+export async function interviewStep(answers, { ai = true } = {}) {
   const step = answers.length - 1; // index of the topic just answered
   const nextTopic = TOPICS[step + 1];
   const last = answers[step].a;
   try {
+    if (!ai) throw new AIUnavailable("limit");
     const transcript = answers
       .map((x, i) => `Topic ${i + 1} (${TOPICS[i].key}) answer: ${x.a || "(blank)"}`)
       .join("\n");
@@ -72,7 +89,7 @@ export async function interviewStep(answers) {
     };
   } catch (e) {
     if (!(e instanceof AIUnavailable)) console.error(e);
-    return { tag: fallbackTag(last), next: nextTopic ? nextTopic.q : null, mode: "written" };
+    return { tag: fallbackTag(last), next: nextTopic ? nextTopic.q : null, mode: "written", reason: e?.message === "budget" ? "budget" : "resting" };
   }
 }
 
@@ -106,26 +123,32 @@ Every answer that isn't "(blank)" must show up on the label, even if it is one w
 export function fallbackInventory(answers) {
   const [shipped, read, learned, people, prediction] = answers.map((x) => clean(x.a, 400));
   const WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50 };
-  const num = (s) => {
-    const m = s.match(/\b(\d{1,3})\b/);
-    if (m) return Number(m[1]);
-    const w = s.toLowerCase().match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty)\b/);
-    return w ? WORDS[w[1]] : 0;
+  // Only numbers that count something ("12 books", "three friends", or just "12"), so titles and
+  // ages like "Fahrenheit 451", "Catch-22" or "my mum, who turned 70" aren't counted.
+  const N = "(\\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty)";
+  const num = (s, nouns) => {
+    const t = s.toLowerCase();
+    const m = t.match(new RegExp(`(?:^|[^\\w-])${N}\\s+(?:[a-z-]+\\s+)?${nouns}\\b`)) || t.trim().match(new RegExp(`^${N}$`));
+    if (!m) return 0;
+    return /\d/.test(m[1]) ? Number(m[1]) : WORDS[m[1]];
   };
-  const listed = (s) => (s ? s.split(/,| and | & /i).filter((x) => x.trim()).length : 0);
+  const BOOKS = "(books?|novels?|titles|reads|audiobooks?|comics?|memoirs?)";
+  const PEOPLE = "(people|persons|friends|folks|of them|mentors|colleagues|humans)";
+  // "my mum and two friends" -> 2 parts; "my mum, who turned 70" is one person, so clauses don't count.
+  const listed = (s) => (s ? s.split(/,| and | & /i).filter((x) => x.trim() && !/^\s*(who|which|that|because|she|he|they|since|as)\b/i.test(x)).length : 0);
   const short = (s, n) => s.split(/[.!?\n]/)[0].split(" ").slice(0, n).join(" ");
   return {
-    shipped: shipped ? [phrase(shipped, 5)] : [],
-    books_count: num(read) || (read ? 1 : 0),
+    shipped: shipped ? [phrase(shipped, 6)] : [],
+    books_count: Math.max(num(read, BOOKS) || (read ? 1 : 0), titles(read).length),
     book_titles: titles(read),
-    lesson: cap(short(learned, 7)),
+    lesson: cap(short(learned.replace(OPENER, ""), 7)),
     lesson_key: phrase(learned, 4),
-    people_count: num(people) || listed(people),
-    people_note: phrase(people, 5),
+    people_count: num(people, PEOPLE) || listed(people),
+    people_note: /^\d+$/.test(people.trim()) ? "" : phrase(people, 5),
     prediction: short(prediction, 20),
     prediction_topic: guessTopic(prediction),
     role: "unknown",
-    public_ok: true,
+    public_ok: !answers.some((x) => unsafe(x.a)),
   };
 }
 
@@ -136,7 +159,7 @@ function titles(read) {
   if (!read) return [];
   return read.split(/,|;| and | & |\n/i)
     .map((x) => x.trim().replace(/^(i read|reading|read|mostly|like)\s+/i, "").replace(/[.!?]+$/, ""))
-    .filter((x) => x && !/^\d+\s*(books?|novels?)?$/i.test(x) && !/^(nothing|none|no|not much|n\/a)$/i.test(x))
+    .filter((x) => x && !/^(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty)?\s*(books?|novels?)?(\s+(this|last) year)?$/i.test(x) && !/^(nothing|none|no|not much|n\/a)$/i.test(x))
     .slice(0, 4).map((x) => clean(x, 48));
 }
 
@@ -203,7 +226,7 @@ export function newId() {
   return Array.from(bytes, (b) => abc[b % abc.length]).join("");
 }
 
-export const isOpen = (c, now = Date.now()) => now >= Date.parse(c.opensAt);
+export const isOpen = (c, now = Date.now()) => now >= Math.min(Date.parse(c.opensAt), OPENS_EARLIEST);
 
 /** What anyone with the link (or an agent) may see. The prediction stays hidden until it opens. */
 export function publicView(c, now = Date.now()) {
