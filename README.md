@@ -4,6 +4,8 @@
 
 Live: **https://time-capsule-2026.netlify.app**
 
+Demo video (2:39): [download time-capsule-demo.mp4](https://github.com/hackid02/time-capsule-2026/releases/download/demo-v1/time-capsule-demo.mp4) · [release page](https://github.com/hackid02/time-capsule-2026/releases/tag/demo-v1)
+
 An AI interviewer asks you five questions about your year: what you shipped, what you read, what it taught you, who mattered, and one prediction for 2027. Your answers become the label of a 3D glass capsule that frosts over when sealed. Next December it clears, and your prediction is revealed.
 
 Every capsule also adds to **The Vault**, a shared record of 2026 you can ask questions in plain words ("What did people read most?"). It answers only from running totals, never from a single capsule, and predictions stay sealed, so it only knows what they're about.
