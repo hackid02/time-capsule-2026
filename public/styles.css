@@ -81,6 +81,10 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
 .btn.sm{padding:9px 14px;font-size:13.5px;border-radius:11px}
 
 .menu{position:absolute;left:0;right:0;top:calc(100% + 8px);padding:8px;display:grid;gap:2px}
+/* a backdrop-filter nested in the (already blurred) bar can't blur the page, so the panel carries its own near-solid fill */
+.menu.glass{background:linear-gradient(180deg,var(--glass-hi),var(--glass)),var(--ink);transform-origin:top right;animation:menuIn .22s var(--ease-out)}
+@keyframes menuIn{from{opacity:0;transform:translateY(-6px) scale(.97);filter:blur(4px)}}
+@media (prefers-reduced-motion:reduce){.menu.glass{animation:none}}
 .menu a{color:var(--fg);text-decoration:none;padding:12px 14px;border-radius:12px;font-size:15px}
 @media (max-width:520px){.live,.tools .btn.sm{display:none}}
 .theme{appearance:none;cursor:pointer;position:relative;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:var(--fg);background:var(--well);border:1px solid var(--edge);transition:transform .12s var(--ease-out),background-color .15s}
